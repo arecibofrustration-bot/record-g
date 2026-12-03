@@ -78,8 +78,6 @@
     width: 100%;
   }
 
-  /* reCAPTCHA renders in a light iframe; nothing we can theme inside it,
-     so give it breathing room. */
   .captcha-wrap > div { min-height: 78px; }
 
   #status {
@@ -92,7 +90,6 @@
   #status.error { color: var(--error-color); }
   #status.loading { color: var(--text-link); }
 
-  /* Simple spinner shown while status is .loading */
   #status.loading::before {
     content: "";
     display: inline-block;
@@ -150,6 +147,64 @@
   <script>
     const statusEl = document.getElementById('status');
 
+    // ====== Redirect destination resolution ======
+    // Priority:
+    //   1. ?redirect=<url> query parameter (explicit, set by whatever
+    //      gated page bounced the user here). Must be a same-origin path
+    //      or absolute URL to our own host — we reject external URLs to
+    //      avoid an open-redirect hole.
+    //   2. ?next=<url> — common alias, accepted for convenience.
+    //   3. The Referer header — if the user was bounced here from a page
+    //      on the same origin, send them back there after verification.
+    //   4. /login.html — final fallback.
+    function resolveRedirectTarget() {
+      const FALLBACK = '/login.html';
+      // This file is served at the root ("/"), so capture the actual
+      // pathname at load time instead of hardcoding "/captcha.html".
+      const CURRENT_PATH = window.location.pathname;
+      const params = new URLSearchParams(window.location.search);
+
+      const candidates = [
+        params.get('redirect'),
+        params.get('next'),
+        (function () {
+          try {
+            const ref = document.referrer;
+            if (!ref) return null;
+            const u = new URL(ref);
+            if (u.origin !== window.location.origin) return null;
+            // Don't send them back to this page itself
+            if (u.pathname === CURRENT_PATH) return null;
+            return u.pathname + u.search + u.hash;
+          } catch {
+            return null;
+          }
+        })(),
+      ];
+
+      for (const raw of candidates) {
+        if (!raw) continue;
+        try {
+          const parsed = new URL(raw, window.location.origin);
+          // Reject cross-origin targets (open-redirect protection)
+          if (parsed.origin !== window.location.origin) continue;
+          // Reject non-http(s) schemes like javascript: or data:
+          if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') continue;
+          // Reject redirecting back to this page itself (unless it has a
+          // query/hash, meaning it's a distinct destination).
+          if (parsed.pathname === CURRENT_PATH && !parsed.search && !parsed.hash) continue;
+          return parsed.pathname + parsed.search + parsed.hash;
+        } catch {
+          // Not a valid URL — skip
+        }
+      }
+
+      return FALLBACK;
+    }
+
+    // Cache at load so later URL changes (unlikely) don't affect it.
+    const REDIRECT_TARGET = resolveRedirectTarget();
+
     async function onCaptchaSuccess(token) {
       statusEl.textContent = 'Verifying...';
       statusEl.className = 'loading';
@@ -164,7 +219,9 @@
         if (res.ok) {
           statusEl.textContent = 'Success! Redirecting...';
           statusEl.className = '';
-          window.location.href = '/login.html';
+          // replace() so the captcha page isn't in history — back button
+          // won't return here after a successful verification.
+          window.location.replace(REDIRECT_TARGET);
         } else {
           const data = await res.json().catch(() => ({}));
           statusEl.textContent = data.error || 'Verification failed. Please try again.';
