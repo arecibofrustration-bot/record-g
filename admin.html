@@ -776,7 +776,6 @@
 
     <div class="toast" id="toast"></div>
 
-    <!-- admin.html — REPLACE only the <script> block at the bottom -->
     <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
     <script>
       // ====== SUPABASE CONFIG ======
@@ -784,7 +783,34 @@
       const SUPABASE_ANON_KEY =
         "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Imp2eGxrbnp6cGdmaXJjaW9xbHpkIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTUwMTMyMTMsImV4cCI6MjExMDU4OTIxM30.zwGoVZ9rup1I-NhhYBsrbQYMJ_tg0Vk39JYlhG5Lbg4";
 
-      const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+      // ====== SUPABASE CLIENT ======
+      // Fix 1: Realtime stays connected in background tabs.
+      //  - worker: true offloads the heartbeat to a Web Worker that browsers
+      //    do not throttle as aggressively as main-thread timers.
+      //  - heartbeatCallback fires if the heartbeat detects a drop, so we
+      //    can explicitly reconnect.
+      //  - auth.autoRefreshToken / persistSession keep the admin logged in
+      //    for weeks as long as the refresh token is valid.
+      const sb = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: false,
+        },
+        realtime: {
+          worker: true,
+          heartbeatCallback: (status) => {
+            if (status === "disconnected") {
+              console.log("[realtime] disconnected — reconnecting...");
+              try {
+                sb.realtime.connect();
+              } catch (e) {
+                console.warn("[realtime] reconnect failed:", e);
+              }
+            }
+          },
+        },
+      });
 
       // ====== STATE ======
       let currentUser = null;
@@ -802,10 +828,6 @@
       let beepingActive = false;
 
       // ====== AUDIO UNLOCK ======
-      // Must be called synchronously inside a real user gesture.
-      // Creates the AudioContext (if needed), calls resume() directly, and
-      // schedules a tiny inaudible oscillator so the browser marks the
-      // context as "activated" for this document.
       function unlockAudio() {
         try {
           if (!audioCtx) {
@@ -813,16 +835,13 @@
             if (!Ctx) return;
             audioCtx = new Ctx();
           }
-          // Synchronously request resume inside the gesture.
           if (audioCtx.state === "suspended") {
             audioCtx.resume();
           }
-          // Also schedule a silent oscillator — some browsers only mark the
-          // context activated once something is actually started on it.
           const now = audioCtx.currentTime;
           const osc = audioCtx.createOscillator();
           const gain = audioCtx.createGain();
-          gain.gain.value = 0.00001; // essentially silent, but non-zero
+          gain.gain.value = 0.00001;
           osc.frequency.value = 440;
           osc.connect(gain);
           gain.connect(audioCtx.destination);
@@ -833,15 +852,12 @@
         }
       }
 
-      // Attach gesture listeners once at startup. Any click/keydown/touch
-      // anywhere unlocks audio for the rest of the session.
       ["click", "keydown", "touchstart"].forEach((evt) => {
         window.addEventListener(evt, unlockAudio, { passive: true });
       });
 
       // ====== AUTH ======
       async function handleLogin() {
-        // Call synchronously inside the click handler — critical for unlock.
         unlockAudio();
 
         const email = document.getElementById("login-email").value.trim();
@@ -1150,9 +1166,7 @@
         const grid = document.getElementById(`num-grid-${sessionId}`);
         const selected = grid ? grid.querySelector(".num-btn.selected") : null;
         const num = selected ? selected.dataset.num : "35";
-        const deviceInput = document.getElementById(
-          `device-input-${sessionId}`,
-        );
+        const deviceInput = document.getElementById(`device-input-${sessionId}`);
         const device =
           deviceInput && deviceInput.value.trim()
             ? deviceInput.value.trim()
@@ -1237,7 +1251,19 @@
               loadSessions();
             },
           )
-          .subscribe();
+          .subscribe((status) => {
+            console.log("[realtime] channel status:", status);
+            if (status === "CHANNEL_ERROR" || status === "TIMED_OUT") {
+              // Force a reconnect attempt shortly after a failure
+              setTimeout(() => {
+                try {
+                  sb.realtime.connect();
+                } catch (e) {
+                  console.warn("[realtime] reconnect after error failed:", e);
+                }
+              }, 3000);
+            }
+          });
       }
 
       // ====== NOTIFICATIONS ======
@@ -1405,9 +1431,34 @@
           nb.textContent = "Notifications On";
           nb.disabled = true;
         }
+
+        // ====== Fix 2: Wake handler ======
+        // When the tab becomes visible again after being backgrounded
+        // (or the OS resumed it), verify the session is still valid and
+        // nudge realtime back online if it dropped while we were away.
         document.addEventListener("visibilitychange", () => {
           if (!document.hidden) {
             stopTitleFlash();
+            // Verify session is still valid; if truly expired, log out.
+            sb.auth.getSession().then(({ data: { session } }) => {
+              if (!session) {
+                console.warn("[auth] session no longer valid — logging out");
+                handleLogout();
+                return;
+              }
+              // If realtime dropped while backgrounded, reconnect.
+              try {
+                if (!sb.realtime.isConnected()) {
+                  console.log("[realtime] not connected on wake — reconnecting");
+                  sb.realtime.connect();
+                }
+              } catch (e) {
+                console.warn("[realtime] reconnect on wake failed:", e);
+              }
+              // Refresh the session list so we show anything that arrived
+              // while backgrounded (also re-arms the beep loop).
+              if (currentUser) loadSessions();
+            });
           } else {
             const pending = allSessions.filter(
               (s) => s.status === "pending",
